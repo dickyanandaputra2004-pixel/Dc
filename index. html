@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>SIM Dicky - INSTIPER Presisi</title>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.3/dist/leaflet.css"/>
+
+<style>
+body { margin:0; font-family:'Segoe UI', sans-serif; }
+#judul{
+background:linear-gradient(135deg,#0f2027,#203a43,#2c5364);
+color:white;
+text-align:center;
+padding:15px;
+font-size:20px;
+font-weight:bold;
+}
+#map{height:92vh;}
+</style>
+</head>
+<body>
+
+<div id="judul">🌐 SIM Dicky - INSTIPER Presisi Satelit</div>
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.3/dist/leaflet.js"></script>
+
+<script>
+
+// MAP
+var map = L.map('map').setView([-7.7619,110.4096],18);
+
+// SATELIT
+L.tileLayer('https://{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',{
+subdomains:['mt0','mt1','mt2','mt3']
+}).addTo(map);
+
+// WARNA BERDASARKAN JENIS
+function getColor(nama){
+if(nama.includes("Rektorat") || nama.includes("Auditorium")) return "#e74c3c";
+if(nama.includes("Lab")) return "#9b59b6";
+if(nama.includes("Kuliah")) return "#3498db";
+if(nama.includes("Perpustakaan")) return "#e67e22";
+return "#2ecc71";
+}
+
+// HITUNG LUAS
+function luas(c){
+let a=0;
+for(let i=0;i<c.length;i++){
+let j=(i+1)%c.length;
+a+=c[i][1]*c[j][0];
+a-=c[j][1]*c[i][0];
+}
+return Math.abs(a*12365).toFixed(0);
+}
+
+// DATA NAMA GEDUNG (AKAN DITEMPELKAN KE BANGUNAN TERDEKAT)
+var daftarGedung = [
+"Gedung Rektorat",
+"Auditorium INSTIPER",
+"UPT Perpustakaan",
+"Laboratorium Pusat",
+"Lab Kultur Jaringan",
+"Lab Teknologi Pangan",
+"Gedung Kuliah A",
+"Gedung Kuliah B",
+"Smart Classroom"
+];
+
+// QUERY GEDUNG REAL
+var query=`
+[out:json][timeout:25];
+(
+way["building"](poly:"-7.7626 110.4089 -7.7626 110.4103 -7.7609 110.4103 -7.7609 110.4089");
+);
+out body;
+>;
+out skel qt;
+`;
+
+fetch("https://overpass-api.de/api/interpreter",{
+method:"POST",
+body:query
+})
+.then(r=>r.json())
+.then(d=>{
+
+let nodes={};
+let index=0;
+
+d.elements.forEach(e=>{
+if(e.type==="node"){
+nodes[e.id]=[e.lat,e.lon];
+}
+});
+
+// SORT GEDUNG BERDASARKAN LUAS (BIAR YANG BESAR DAPAT NAMA PENTING)
+let buildings=[];
+
+d.elements.forEach(e=>{
+if(e.type==="way"){
+let coords=e.nodes.map(n=>nodes[n]);
+buildings.push({coords:coords, luas:parseFloat(luas(coords))});
+}
+});
+
+// URUTKAN DARI TERBESAR
+buildings.sort((a,b)=>b.luas - a.luas);
+
+// GAMBAR
+buildings.forEach((b,i)=>{
+
+let nama = daftarGedung[i] || "Bangunan Kampus";
+
+let poly=L.polygon(b.coords,{
+color:getColor(nama),
+fillColor:getColor(nama),
+fillOpacity:0.6,
+weight:2
+}).addTo(map);
+
+poly.bindPopup(`
+<b>${nama}</b><br>
+Luas: ${b.luas} m²
+`);
+
+});
+
+});
+
+</script>
+</body>
+</html>
